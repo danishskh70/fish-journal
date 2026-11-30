@@ -11,7 +11,7 @@ from . import models  # noqa: F401  (register tables)
 from .config import settings, validate_settings
 from .database import SessionLocal
 from .errors import install_error_handlers
-from .routers import accounts, auth, journals, masters, meta, money, transactions
+from .routers import accounts, auth, journals, masters, meta, money, transactions, udhar
 from .security import require_auth
 
 logging.basicConfig(level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -51,7 +51,7 @@ async def request_log(request: Request, call_next):
 
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(meta.public, prefix="/api/v1")
-for r in (masters.router, journals.router, transactions.router, accounts.router, money.router, meta.router):
+for r in (masters.router, journals.router, transactions.router, accounts.router, money.router, udhar.router, meta.router):
     app.include_router(r, prefix="/api/v1", dependencies=[Depends(require_auth)])
 
 

@@ -1,4 +1,4 @@
-# Fish Journal API contract (v2.0.0)
+# Fish Journal API contract (v2.1.0)
 
 Base URL `/api/v1`. All examples below are real responses from the test suite scenario.
 Machine-readable version: `openapi.json` (regenerate with `ENABLE_DOCS=true`, see README).
@@ -467,3 +467,26 @@ Response `409`
 
 `GET /purchases|/hotel-sales?journal_id&supplier_id|hotel_id&from_date&to_date`, `GET /history?from_date&to_date&limit&offset`, `GET /journals/by-date/{date}`, `GET /audit-log?entity&entity_id&limit`, ledgers under `/accounts/...` (entries carry `bill_id`, `batch_ref`, `note`).
 Journal detail adds: `opening_suggestions`, `money_summary` (cash/upi, expenses, savings, hotel/supplier payments of the day, reconciliation when closed), `expenses`, `savings`, `purchases.bills`, `events` (opened/closed/reopened + reasons).
+
+
+## 10. Udhar (credit given to a person)
+
+Not tied to a journal. Shows in the money of the day it was given (`entry_date`). Clear it when the person pays.
+
+| Call | Use |
+|---|---|
+| `POST /udhar` `{person_name, amount, entry_date?, phone?, note?}` | give credit |
+| `GET /udhar?status=open\|cleared\|all&person=&from_date=&to_date=` | list + `total_given/total_paid/total_outstanding` |
+| `GET /udhar/people?only_open=true` | who owes, biggest first (names grouped without case) - autocomplete + home screen |
+| `POST /udhar/{id}/payments` `{amount, payment_mode, payment_date?, note?}` | part payment (cannot exceed what is left) |
+| `POST /udhar/{id}/settle` `{payment_mode, payment_date?}` | **one tap clear**: pays everything left, `status` becomes `cleared` |
+| `PUT/PATCH /udhar/{id}`, `DELETE /udhar/{id}?reason=` | fix / remove (amount cannot go below what is already paid) |
+| `PUT /udhar-payments/{id}`, `DELETE /udhar-payments/{id}?reason=` | fix / undo a repayment (udhar opens again) |
+
+`UdharOut`: `amount, paid, outstanding, status (open|cleared), cleared_on, payments[]`.
+
+In **journal detail**: `udhar {given[], received[], given_total, received_total, outstanding_total}` and `money_summary.udhar_given_total / udhar_received_total`.
+In **close preview / closed day** `reconciliation` adds `udhar_given_total`, `udhar_received_total` and
+`difference_adjusted = (sales_value - expenses - udhar_given + udhar_received) - (cash + upi)`.
+Meaning: credit given today is sold but not received; udhar paid back today is cash that is not today's sale. `difference_adjusted` 0 = money matches. Still information only, never blocks closing.
+`GET /dashboard` adds `udhar_outstanding_total`.

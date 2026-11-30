@@ -15,11 +15,11 @@ from ..database import get_db
 from ..timeutil import today, utcnow
 from .masters import hotel_out, supplier_out
 
-API_VERSION = "2.0.0"
+API_VERSION = "2.1.0"
 FEATURES = [
     "purchase_batches", "hotel_sale_batches", "idempotency_keys", "optional_opening_stock", "opening_suggestions",
     "normal_rates", "close_preview_reconciliation", "expenses", "savings", "audit_log", "older_open_journal_guard",
-    "reopen_reason", "bootstrap", "app_update_notice", "partial_updates",
+    "reopen_reason", "bootstrap", "app_update_notice", "partial_updates", "udhar",
 ]
 
 public = APIRouter(tags=["meta"])
