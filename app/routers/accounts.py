@@ -9,15 +9,14 @@ from .. import models as m
 from .. import schemas as s
 from .. import services as svc
 from ..database import get_db
+from ..timeutil import today
 
 router = APIRouter(tags=["accounts"])
 
 
 @router.get("/dashboard", response_model=s.Dashboard)
 def dashboard(business_date: Optional[dt.date] = None, db: Session = Depends(get_db)):
-    out = svc.dashboard(db, business_date or dt.date.today())
-    db.commit()
-    return out
+    return svc.dashboard(db, business_date or today())
 
 
 @router.get("/accounts/hotels", response_model=list[s.Balance])

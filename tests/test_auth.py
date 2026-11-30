@@ -71,7 +71,9 @@ def test_expired_access_token_rejected(auth, monkeypatch):
     assert auth.get("/api/v1/fish", headers=hdr(t)).status_code == 401
 
 
-def test_refresh_rotates_and_reuse_kills_all_sessions(auth):
+def test_refresh_rotates_and_late_reuse_kills_all_sessions(auth, monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "refresh_reuse_grace_seconds", 0)
     t1 = login(auth).json()
     t2 = auth.post("/api/v1/auth/refresh", json={"refresh_token": t1["refresh_token"]}).json()
     assert t2["refresh_token"] != t1["refresh_token"]
@@ -123,3 +125,12 @@ def test_server_refuses_to_start_without_strong_secret(monkeypatch):
     monkeypatch.setattr(settings, "jwt_secret", "")
     monkeypatch.setattr(settings, "auth_disabled", True)
     validate_settings()  # explicit local-dev opt-out
+
+
+def test_refresh_retry_within_grace_is_not_theft(auth):
+    """Phone never got the answer and retries with the same token: it must not be logged out."""
+    t1 = login(auth).json()
+    t2 = auth.post("/api/v1/auth/refresh", json={"refresh_token": t1["refresh_token"]})
+    retry = auth.post("/api/v1/auth/refresh", json={"refresh_token": t1["refresh_token"]})
+    assert t2.status_code == 200 and retry.status_code == 200
+    assert auth.get("/api/v1/fish", headers=hdr(retry.json())).status_code == 200

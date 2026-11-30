@@ -17,8 +17,9 @@ The application manages daily fish purchases, stock, hotel sales, supplier payme
 - Monthly hotel summaries.
 - Dashboard and historical journal records.
 - Stock validation and business-rule enforcement.
-- Single-owner authentication using JWT.
+- Single-owner authentication using JWT (permanent login: sliding 365-day refresh).
 - Database migrations using Alembic.
+- **v2:** optional opening stock, purchase/hotel-sale batches, stock guard, walk-in rates, close reconciliation, expenses, savings, idempotency keys, audit log. See `docs/API_CONTRACT.md` and `docs/BACKEND_CHANGE_REPORT.md`.
 
 ## Technology Stack
 
@@ -171,7 +172,14 @@ Configuration is managed through environment variables.
 | `DATABASE_URL` | `sqlite:///./fish_journal.db` | Database connection |
 | `JWT_SECRET` | Required | Secret used for JWT signing |
 | `ACCESS_TOKEN_MINUTES` | `15` | Access-token lifetime |
-| `REFRESH_TOKEN_DAYS` | `30` | Refresh-token lifetime |
+| `REFRESH_TOKEN_DAYS` | `365` | Refresh-token lifetime (sliding: renewed on every refresh) |
+| `REFRESH_REUSE_GRACE_SECONDS` | `60` | Same refresh token twice within this time = retry, not theft |
+| `BUSINESS_TZ` | `Asia/Kolkata` | Shop time zone; decides "today" |
+| `REQUIRE_REOPEN_REASON` | `true` | Reopening a closed day needs a reason |
+| `ALLOW_ADVANCE_PAYMENTS` | `false` | Allow paying more than outstanding |
+| `IDEMPOTENCY_TTL_DAYS` | `30` | How long Idempotency-Keys are remembered |
+| `LATEST_APP_VERSION`, `MIN_APP_VERSION`, `APP_DOWNLOAD_URL`, `APP_RELEASE_NOTES` | empty | In-app APK update notice |
+| `LOG_LEVEL` | `INFO` | Logging level |
 | `LOGIN_MAX_ATTEMPTS` | `5` | Maximum failed login attempts |
 | `LOGIN_LOCK_MINUTES` | `15` | Login lock duration |
 | `AUTH_DISABLED` | `false` | Disables authentication for local development only |
@@ -443,3 +451,21 @@ The source of truth for application behavior is the Fish Business Daily Journal 
 **Platform:** Android  
 **Backend:** FastAPI  
 **Repository:** https://github.com/danishskh70/fish-journal
+
+## Upgrading an existing database (v1 -> v2)
+
+1. **Back up first** (`cp fish_journal.db fish_journal.backup.db`, or `pg_dump`).
+2. Replace the code, `pip install -r requirements.txt`.
+3. `alembic upgrade head` - migration `0002` only adds tables/columns/indexes; no row is changed or deleted.
+4. Restart. Old unconfirmed opening rows stay in the database but are no longer counted as stock.
+5. If an old day is still open, close it before starting a new one (the API now enforces this).
+
+Downgrade (`alembic downgrade 0001`) removes the v2 tables and columns, so only use it before v2 data matters.
+
+## Production checklist
+
+* PostgreSQL recommended (`DATABASE_URL=postgresql://...`); SQLite runs in WAL mode and is fine for one shop.
+* Run behind HTTPS (nginx/Caddy). Set `JWT_SECRET`, `CORS_ORIGINS`, `ENABLE_DOCS=false`.
+* Monitor `GET /health/ready` (checks the database).
+* Run tests on Postgres too: `TEST_DATABASE_URL=postgresql://user:pw@localhost/fjtest python -m pytest -q` (use an empty test database - tables are dropped).
+* Docker: `docker build -t fish-journal . && docker run --env-file .env -p 8000:8000 fish-journal`.

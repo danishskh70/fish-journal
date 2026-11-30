@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import idempotency as idem
 from .. import models as m
 from .. import schemas as s
 from .. import services as svc
@@ -10,14 +11,21 @@ from ..database import get_db
 router = APIRouter(tags=["masters"])
 
 
+def _fish_out(f: m.Fish) -> dict:
+    return dict(id=f.id, name=f.name, is_active=f.is_active)
+
+
 # ---------- fish ----------
 @router.post("/fish", response_model=s.FishOut, status_code=201)
-def create_fish(body: s.FishIn, db: Session = Depends(get_db)):
-    svc.check_unique_name(db, m.Fish, body.name)
-    f = m.Fish(name=body.name, is_active=True)
-    db.add(f)
-    db.commit()
-    return f
+def create_fish(body: s.FishIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        svc.check_unique_name(db, m.Fish, body.name)
+        f = m.Fish(name=body.name, is_active=True)
+        db.add(f)
+        db.flush()
+        return _fish_out(f)
+
+    return idem.run(db, request, body, 201, work)
 
 
 @router.get("/fish", response_model=list[s.FishOut])
@@ -34,18 +42,21 @@ def get_fish(fish_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/fish/{fish_id}", response_model=s.FishOut)
-def patch_fish(fish_id: int, body: s.FishPatch, db: Session = Depends(get_db)):
-    f = svc.get_or_404(db, m.Fish, fish_id, "Fish")
-    if body.name is not None:
-        name = body.name.strip()
-        if not name:
-            raise svc.invalid("name must not be empty")
-        svc.check_unique_name(db, m.Fish, name, fish_id)
-        f.name = name
-    if body.is_active is not None:
-        f.is_active = body.is_active
-    db.commit()
-    return f
+def patch_fish(fish_id: int, body: s.FishPatch, request: Request, db: Session = Depends(get_db)):
+    def work():
+        f = svc.get_or_404(db, m.Fish, fish_id, "Fish")
+        if body.name is not None:
+            name = body.name.strip()
+            if not name:
+                raise svc.invalid("name must not be empty")
+            svc.check_unique_name(db, m.Fish, name, fish_id)
+            f.name = name
+        if body.is_active is not None:
+            f.is_active = body.is_active
+        db.flush()
+        return _fish_out(f)
+
+    return idem.run(db, request, body, 200, work)
 
 
 # ---------- suppliers ----------
@@ -56,15 +67,17 @@ def supplier_out(db: Session, x: m.Supplier) -> dict:
 
 
 @router.post("/suppliers", response_model=s.SupplierOut, status_code=201)
-def create_supplier(body: s.PartyIn, db: Session = Depends(get_db)):
-    svc.check_unique_name(db, m.Supplier, body.name)
-    x = m.Supplier(name=body.name, phone=body.phone, is_active=True)
-    db.add(x)
-    db.flush()
-    if body.opening_balance > 0:
-        svc.set_opening_balance(db, "supplier", x, body.opening_balance, body.opening_balance_date)
-    db.commit()
-    return supplier_out(db, x)
+def create_supplier(body: s.PartyIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        svc.check_unique_name(db, m.Supplier, body.name)
+        x = m.Supplier(name=body.name, phone=body.phone, is_active=True)
+        db.add(x)
+        db.flush()
+        if body.opening_balance > 0:
+            svc.set_opening_balance(db, "supplier", x, body.opening_balance, body.opening_balance_date)
+        return supplier_out(db, x)
+
+    return idem.run(db, request, body, 201, work)
 
 
 @router.get("/suppliers", response_model=list[s.SupplierOut])
@@ -81,11 +94,14 @@ def get_supplier(supplier_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/suppliers/{supplier_id}", response_model=s.SupplierOut)
-def patch_supplier(supplier_id: int, body: s.PartyPatch, db: Session = Depends(get_db)):
-    x = svc.get_or_404(db, m.Supplier, supplier_id, "Supplier")
-    _patch_party(db, m.Supplier, x, body)
-    db.commit()
-    return supplier_out(db, x)
+def patch_supplier(supplier_id: int, body: s.PartyPatch, request: Request, db: Session = Depends(get_db)):
+    def work():
+        x = svc.get_or_404(db, m.Supplier, supplier_id, "Supplier")
+        _patch_party(db, m.Supplier, x, body)
+        db.flush()
+        return supplier_out(db, x)
+
+    return idem.run(db, request, body, 200, work)
 
 
 @router.get("/suppliers/{supplier_id}/opening-balance", response_model=s.OpeningBalanceOut)
@@ -95,11 +111,12 @@ def get_supplier_opening(supplier_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/suppliers/{supplier_id}/opening-balance", response_model=s.OpeningBalanceOut)
-def put_supplier_opening(supplier_id: int, body: s.OpeningBalanceIn, db: Session = Depends(get_db)):
-    x = svc.get_or_404(db, m.Supplier, supplier_id, "Supplier")
-    out = svc.set_opening_balance(db, "supplier", x, body.amount, body.balance_date)
-    db.commit()
-    return out
+def put_supplier_opening(supplier_id: int, body: s.OpeningBalanceIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        x = svc.get_or_404(db, m.Supplier, supplier_id, "Supplier", lock=True)
+        return svc.set_opening_balance(db, "supplier", x, body.amount, body.balance_date)
+
+    return idem.run(db, request, body, 200, work)
 
 
 # ---------- hotels ----------
@@ -127,15 +144,17 @@ def _patch_party(db, model, x, body: s.PartyPatch):
 
 
 @router.post("/hotels", response_model=s.HotelOut, status_code=201)
-def create_hotel(body: s.PartyIn, db: Session = Depends(get_db)):
-    svc.check_unique_name(db, m.Hotel, body.name)
-    h = m.Hotel(name=body.name, phone=body.phone, is_active=True)
-    db.add(h)
-    db.flush()
-    if body.opening_balance > 0:
-        svc.set_opening_balance(db, "hotel", h, body.opening_balance, body.opening_balance_date)
-    db.commit()
-    return hotel_out(db, h)
+def create_hotel(body: s.PartyIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        svc.check_unique_name(db, m.Hotel, body.name)
+        h = m.Hotel(name=body.name, phone=body.phone, is_active=True)
+        db.add(h)
+        db.flush()
+        if body.opening_balance > 0:
+            svc.set_opening_balance(db, "hotel", h, body.opening_balance, body.opening_balance_date)
+        return hotel_out(db, h)
+
+    return idem.run(db, request, body, 201, work)
 
 
 @router.get("/hotels", response_model=list[s.HotelOut])
@@ -152,11 +171,14 @@ def get_hotel(hotel_id: int, db: Session = Depends(get_db)):
 
 
 @router.patch("/hotels/{hotel_id}", response_model=s.HotelOut)
-def patch_hotel(hotel_id: int, body: s.PartyPatch, db: Session = Depends(get_db)):
-    h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
-    _patch_party(db, m.Hotel, h, body)
-    db.commit()
-    return hotel_out(db, h)
+def patch_hotel(hotel_id: int, body: s.PartyPatch, request: Request, db: Session = Depends(get_db)):
+    def work():
+        h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
+        _patch_party(db, m.Hotel, h, body)
+        db.flush()
+        return hotel_out(db, h)
+
+    return idem.run(db, request, body, 200, work)
 
 
 @router.get("/hotels/{hotel_id}/rates", response_model=list[s.RateOut])
@@ -165,29 +187,35 @@ def list_rates(hotel_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/hotels/{hotel_id}/rates/{fish_id}", response_model=s.HotelOut)
-def set_rate(hotel_id: int, fish_id: int, body: s.RateIn, db: Session = Depends(get_db)):
-    h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
-    svc.get_or_404(db, m.Fish, fish_id, "Fish")
-    r = db.scalar(select(m.HotelRate).where(m.HotelRate.hotel_id == hotel_id, m.HotelRate.fish_id == fish_id))
-    if r is None:
-        db.add(m.HotelRate(hotel_id=hotel_id, fish_id=fish_id, rate=svc.money(body.rate)))
-    else:
-        r.rate = svc.money(body.rate)  # only the default changes; past sales keep their own rate
-    db.commit()
-    db.refresh(h)
-    return hotel_out(db, h)
+def set_rate(hotel_id: int, fish_id: int, body: s.RateIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
+        svc.get_or_404(db, m.Fish, fish_id, "Fish")
+        r = db.scalar(select(m.HotelRate).where(m.HotelRate.hotel_id == hotel_id, m.HotelRate.fish_id == fish_id))
+        if r is None:
+            db.add(m.HotelRate(hotel_id=hotel_id, fish_id=fish_id, rate=svc.money(body.rate)))
+        else:
+            r.rate = svc.money(body.rate)  # only the default changes; past sales keep their own rate
+        db.flush()
+        db.refresh(h)
+        return hotel_out(db, h)
+
+    return idem.run(db, request, body, 200, work)
 
 
 @router.delete("/hotels/{hotel_id}/rates/{fish_id}", response_model=s.HotelOut)
-def delete_rate(hotel_id: int, fish_id: int, db: Session = Depends(get_db)):
-    h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
-    r = db.scalar(select(m.HotelRate).where(m.HotelRate.hotel_id == hotel_id, m.HotelRate.fish_id == fish_id))
-    if r is None:
-        raise svc.not_found("Rate for fish", fish_id)
-    db.delete(r)
-    db.commit()
-    db.refresh(h)
-    return hotel_out(db, h)
+def delete_rate(hotel_id: int, fish_id: int, request: Request, db: Session = Depends(get_db)):
+    def work():
+        h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
+        r = db.scalar(select(m.HotelRate).where(m.HotelRate.hotel_id == hotel_id, m.HotelRate.fish_id == fish_id))
+        if r is None:
+            raise svc.not_found("Rate for fish", fish_id)
+        db.delete(r)
+        db.flush()
+        db.refresh(h)
+        return hotel_out(db, h)
+
+    return idem.run(db, request, None, 200, work)
 
 
 @router.get("/hotels/{hotel_id}/opening-balance", response_model=s.OpeningBalanceOut)
@@ -197,8 +225,9 @@ def get_hotel_opening(hotel_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/hotels/{hotel_id}/opening-balance", response_model=s.OpeningBalanceOut)
-def put_hotel_opening(hotel_id: int, body: s.OpeningBalanceIn, db: Session = Depends(get_db)):
-    h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel")
-    out = svc.set_opening_balance(db, "hotel", h, body.amount, body.balance_date)
-    db.commit()
-    return out
+def put_hotel_opening(hotel_id: int, body: s.OpeningBalanceIn, request: Request, db: Session = Depends(get_db)):
+    def work():
+        h = svc.get_or_404(db, m.Hotel, hotel_id, "Hotel", lock=True)
+        return svc.set_opening_balance(db, "hotel", h, body.amount, body.balance_date)
+
+    return idem.run(db, request, body, 200, work)

@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
@@ -11,10 +13,15 @@ P = "/api/v1"
 
 
 @pytest.fixture()
-def raw_client():
+def raw_client(request, tmp_path):
     """App with in-memory DB and REAL authentication (used by auth tests)."""
     limiter.reset()
-    engine = make_engine("sqlite://")
+    url = os.getenv("TEST_DATABASE_URL")  # e.g. postgresql://user:pw@localhost/fjtest -> run the suite on Postgres
+    if not url and request.node.get_closest_marker("filedb"):  # concurrency tests need a real, shared database
+        url = f"sqlite:///{tmp_path / 'race.db'}"
+    engine = make_engine(url or "sqlite://")
+    if url:
+        Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
@@ -30,6 +37,7 @@ def raw_client():
     c.session_factory = Session
     yield c
     app.dependency_overrides.clear()
+    engine.dispose()
 
 
 @pytest.fixture()
@@ -110,3 +118,13 @@ def shop(client):
 
 def row(detail, fish_name):
     return next(r for r in detail["stock"]["rows"] if r["fish_name"] == fish_name)
+
+
+def sug(detail, fish_name):
+    """Suggested opening (from yesterday's closing) for a fish, or None."""
+    return next((i["quantity"] for i in detail["opening_suggestions"]["items"] if i["fish_name"] == fish_name), None)
+
+
+def db_count(client, model):
+    with client.session_factory() as db:
+        return db.query(model).count()

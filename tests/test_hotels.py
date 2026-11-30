@@ -35,6 +35,7 @@ def test_no_rate_anywhere_is_rejected(shop):
     jid = _journal(shop)
     fid = shop.get("/fish").json()
     surmai = next(f["id"] for f in fid if f["name"] == "Surmai")
+    shop.put(f"/journals/{jid}/opening-stock", {"items": [{"fish_id": surmai, "quantity": 5}]})
     body = {"journal_id": jid, "hotel_id": shop.hotel["Hotel A"], "fish_id": surmai, "quantity": 1}
     assert shop.post("/hotel-sales", body).status_code == 422
     assert shop.post("/hotel-sales", {**body, "rate": 500}).status_code == 201

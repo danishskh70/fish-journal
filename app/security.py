@@ -10,7 +10,7 @@ import uuid
 import jwt
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import update
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from . import models as m
@@ -73,6 +73,9 @@ def issue_token_pair(db: Session, owner: m.OwnerAccount) -> dict:
     refresh = make_token(owner, "refresh", dt.timedelta(days=settings.refresh_token_days), jti)
     expires = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=settings.refresh_token_days)).replace(tzinfo=None)
     db.add(m.RefreshToken(owner_id=owner.id, jti=jti, expires_at=expires, revoked=False))
+    # housekeeping: forget tokens that expired more than a week ago
+    db.execute(delete(m.RefreshToken).where(
+        m.RefreshToken.expires_at < dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(days=7)))
     db.flush()
     return {"access_token": access, "refresh_token": refresh, "token_type": "bearer",
             "expires_in": settings.access_token_minutes * 60}
@@ -80,7 +83,7 @@ def issue_token_pair(db: Session, owner: m.OwnerAccount) -> dict:
 
 def revoke_all_refresh_tokens(db: Session, owner_id: int):
     for t in db.query(m.RefreshToken).filter(m.RefreshToken.owner_id == owner_id, m.RefreshToken.revoked.is_(False)):
-        t.revoked = True
+        t.revoked = True  # no revoked_at: a deliberate revoke gets no retry grace
 
 
 def rotate_refresh_token(db: Session, token: str) -> dict:
@@ -106,7 +109,7 @@ def rotate_refresh_token(db: Session, token: str) -> dict:
             m.RefreshToken.revoked.is_(False),
             m.RefreshToken.expires_at > now,
         )
-        .values(revoked=True)
+        .values(revoked=True, revoked_at=now)
         .execution_options(synchronize_session=False)
     )
 
@@ -116,8 +119,12 @@ def rotate_refresh_token(db: Session, token: str) -> dict:
             m.RefreshToken.owner_id == owner.id,
         ).one_or_none()
 
+        if row is not None and row.revoked and row.revoked_at is not None and (
+                now - row.revoked_at).total_seconds() <= settings.refresh_reuse_grace_seconds and row.expires_at > now:
+            # Same token twice within seconds = the phone never received our answer. Not theft: answer again.
+            return issue_token_pair(db, owner)
         if row is not None and row.revoked:
-            # A used refresh token came back: assume theft and kill every session.
+            # A used refresh token came back much later: assume theft and kill every session.
             revoke_all_refresh_tokens(db, owner.id)
             db.commit()
             raise _unauthorized("Refresh token already used. Please log in again.")

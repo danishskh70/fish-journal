@@ -1,4 +1,4 @@
-from tests.conftest import row
+from tests.conftest import row, sug
 
 
 def test_one_journal_per_date(shop):
@@ -9,7 +9,8 @@ def test_one_journal_per_date(shop):
 def test_first_journal_opening_entered_manually_and_can_be_zero(shop):
     jid = shop.start("2026-11-01")
     d = shop.get(f"/journals/{jid}").json()
-    assert all(r["suggested_opening"] is None and not r["opening_confirmed"] for r in d["stock"]["rows"])
+    assert d["stock"]["rows"] == []  # nothing is introduced until opening stock or a purchase
+    assert d["opening_suggestions"]["available"] is False
     # accepting a suggestion that does not exist is refused; manual zero is fine
     r = shop.put(f"/journals/{jid}/opening-stock", {"items": [{"fish_id": shop.fish["Rohu"]}]})
     assert r.status_code == 422
@@ -21,8 +22,8 @@ def test_available_stock_example_from_requirements(shop):
     shop.day("2026-11-01", dict(Rohu=8, Katla=6, Pomfret=2), dict(Rohu=8, Katla=6, Pomfret=2))
     jid = shop.start("2026-11-02")
     d = shop.get(f"/journals/{jid}").json()
-    assert [row(d, n)["suggested_opening"] for n in ("Rohu", "Katla", "Pomfret")] == [8, 6, 2]
-    assert d["stock"]["totals"]["previous_closing"] == 16
+    assert [sug(d, n) for n in ("Rohu", "Katla", "Pomfret")] == [8, 6, 2]
+    assert d["stock"]["rows"] == []  # a suggestion alone is not stock
     shop.opening(jid, Rohu=6, Katla=6, Pomfret=1)  # owner edits: found less
     shop.buy(jid, "Supplier A", "Rohu", 25, 200)
     shop.buy(jid, "Supplier A", "Katla", 15, 200)
@@ -71,9 +72,6 @@ def test_zero_remaining_not_forced_and_non_zero_allowed(shop):
 
 def test_cannot_close_without_required_data(shop):
     jid = shop.start("2026-11-02")
-    # opening not confirmed
-    r = shop.close(jid, Rohu=0, Katla=0, Pomfret=0)
-    assert r.status_code == 422 and any("not confirmed" in p for p in r.json()["detail"])
     shop.opening(jid, Rohu=1, Katla=1, Pomfret=1)
     # remaining missing for a fish
     r = shop.close(jid, Rohu=0, Katla=0)
@@ -105,8 +103,8 @@ def test_close_preview_saves_nothing(shop):
     assert shop.get(f"/journals/{jid}").json()["status"] == "open"
 
 
-def test_new_fish_added_mid_day_joins_open_journal(shop):
+def test_new_fish_added_mid_day_does_not_join_the_journal(shop):
     jid = shop.start("2026-11-02")
     shop.post("/fish", {"name": "Surmai"})
     d = shop.get(f"/journals/{jid}").json()
-    assert "Surmai" in [r["fish_name"] for r in d["stock"]["rows"]]
+    assert d["stock"]["rows"] == []
