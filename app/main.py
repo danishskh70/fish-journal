@@ -56,11 +56,13 @@ for r in (masters.router, journals.router, transactions.router, accounts.router,
 
 
 @app.get("/health", tags=["meta"])
+@app.head("/health", tags=["meta"])
 def health():
     return {"status": "ok"}
 
 
 @app.get("/health/ready", tags=["meta"])
+@app.head("/health/ready", tags=["meta"])
 def health_ready():
     """Liveness plus a real database round trip (use this for the load balancer / uptime monitor)."""
     try:
