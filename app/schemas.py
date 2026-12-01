@@ -551,6 +551,101 @@ class SavingsList(BaseModel):
     balance: Num  # all deposits minus all withdrawals up to the end of the window (or today)
 
 
+# ---------- udhar ----------
+class UdharIn(BaseModel):
+    person_name: str = Field(max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    entry_date: dt.date = Field(default_factory=today)
+    amount: PosMoney
+    note: Note = None
+    _c = field_validator("person_name")(_clean)
+
+
+class UdharUpdate(BaseModel):
+    person_name: Optional[str] = Field(default=None, max_length=150)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    entry_date: Optional[dt.date] = None
+    amount: Optional[PosMoney] = None
+    note: Note = None
+    reason: Reason = None
+
+
+class UdharPaymentIn(BaseModel):
+    amount: PosMoney
+    payment_mode: PaymentMode
+    payment_date: dt.date = Field(default_factory=today)
+    note: Note = None
+
+
+class UdharPaymentUpdate(BaseModel):
+    amount: Optional[PosMoney] = None
+    payment_mode: Optional[PaymentMode] = None
+    payment_date: Optional[dt.date] = None
+    note: Note = None
+    reason: Reason = None
+
+
+class UdharSettleIn(BaseModel):
+    """Pay the WHOLE remaining amount in one tap."""
+
+    payment_mode: PaymentMode
+    payment_date: dt.date = Field(default_factory=today)
+    note: Note = None
+
+
+class UdharPaymentOut(BaseModel):
+    id: int
+    udhar_id: int
+    person_name: str
+    amount: Num
+    payment_mode: PaymentMode
+    payment_date: dt.date
+    note: Optional[str]
+    created_at: UtcDT
+
+
+class UdharOut(BaseModel):
+    id: int
+    person_name: str
+    phone: Optional[str]
+    entry_date: dt.date
+    amount: Num
+    paid: Num
+    outstanding: Num
+    status: str  # open | cleared
+    cleared_on: Optional[dt.date]  # date of the payment that cleared it
+    note: Optional[str]
+    payments: list[UdharPaymentOut]
+    created_at: UtcDT
+
+
+class UdharList(BaseModel):
+    entries: list[UdharOut]
+    total_given: Num
+    total_paid: Num
+    total_outstanding: Num
+
+
+class UdharPerson(BaseModel):
+    person_name: str
+    phone: Optional[str]
+    total_given: Num
+    total_paid: Num
+    outstanding: Num
+    open_count: int
+    last_entry_date: dt.date
+
+
+class UdharDay(BaseModel):
+    """Udhar of one business day: credit given that day and repayments received that day."""
+
+    given: list[UdharOut]
+    received: list[UdharPaymentOut]
+    given_total: Num
+    received_total: Num
+    outstanding_total: Num  # everything still owed to the shop (all days)
+
+
 # ---------- journal detail ----------
 class NormalQty(BaseModel):
     fish_id: int
@@ -593,6 +688,9 @@ class Reconciliation(BaseModel):
     difference: Num  # positive: cash+upi is LESS than sales value; negative: MORE
     expenses_total: Num
     difference_after_expenses: Num  # (sales_value - expenses_total) - (cash + upi)
+    udhar_given_total: Num = Decimal("0")  # credit given today: sold but money not received
+    udhar_received_total: Num = Decimal("0")  # old udhar paid back today: money received, not today's sale
+    difference_adjusted: Num = Decimal("0")  # (sales_value - expenses - udhar_given + udhar_received) - (cash + upi)
     note: str = "Informational difference only. It is not proof of missing money."
 
 
@@ -604,6 +702,8 @@ class MoneySummary(BaseModel):
     savings_deposits_total: Num
     savings_withdrawals_total: Num
     hotel_payments_received_total: Num
+    udhar_given_total: Num = Decimal("0")
+    udhar_received_total: Num = Decimal("0")
     supplier_payments_total: Num  # paid now with purchases + later payments dated this day
     reconciliation: Optional[Reconciliation]  # only for closed days (open days: see close-preview)
 
@@ -647,6 +747,7 @@ class JournalDetail(BaseModel):
     money_summary: MoneySummary
     expenses: ExpenseList
     savings: SavingsList
+    udhar: UdharDay
     hotel_info: HotelInfo
     supplier_info: SupplierInfo
     events: list[JournalEventOut]
@@ -744,6 +845,7 @@ class Dashboard(BaseModel):
     hotels: list[Balance]
     suppliers: list[Balance]
     savings_balance: Num
+    udhar_outstanding_total: Num = Decimal("0")
 
 
 class AuditOut(BaseModel):

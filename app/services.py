@@ -8,7 +8,7 @@ from typing import Optional
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import audit, money_records, rates
+from . import audit, money_records, rates, udhar
 from . import models as m
 from . import schemas as s
 from .config import settings
@@ -1026,7 +1026,7 @@ def hotel_monthly_summary(db: Session, hotel: m.Hotel, year: int, month: int) ->
 # =====================================================================================
 # reconciliation (information only)
 # =====================================================================================
-def reconciliation(rows: list[dict], intro_complete: bool, cash, upi, expenses_total) -> dict:
+def reconciliation(rows: list[dict], intro_complete: bool, cash, upi, expenses_total, udhar_given=0, udhar_received=0) -> dict:
     qty_total, value, missing = ZERO, ZERO, []
     for r in rows:
         n = r["normal_customer"]
@@ -1043,6 +1043,8 @@ def reconciliation(rows: list[dict], intro_complete: bool, cash, upi, expenses_t
         normal_customer_quantity=qty(qty_total), sales_value=value, sales_value_complete=not missing and intro_complete,
         missing_rate_fish=missing, cash_plus_upi=cash_upi, difference=money(value - cash_upi),
         expenses_total=money(expenses_total), difference_after_expenses=money(value - money(expenses_total) - cash_upi),
+        udhar_given_total=money(udhar_given), udhar_received_total=money(udhar_received),
+        difference_adjusted=money(value - money(expenses_total) - money(udhar_given) + money(udhar_received) - cash_upi),
     )
 
 
@@ -1088,6 +1090,7 @@ def journal_detail(db: Session, journal: m.Journal) -> dict:
             sup_bal.append(dict(id=sp.id, name=sp.name, outstanding=money(o + a - b)))
     exp = money_records.list_expenses(db, d, d)
     sav = money_records.list_savings(db, d, d)
+    ud = udhar.for_day(db, d)
     paid_now_total = purchase_data["totals"]["total_paid_now"]
     later_total = money(sum((money(p.amount) for p in later), ZERO))
     summary = dict(
@@ -1095,8 +1098,10 @@ def journal_detail(db: Session, journal: m.Journal) -> dict:
         cash_plus_upi=money_rec["total"] if money_rec else None, expenses_total=exp["total"],
         savings_deposits_total=sav["deposits_total"], savings_withdrawals_total=sav["withdrawals_total"],
         hotel_payments_received_total=money(sum((money(p.amount) for p in hotel_pays), ZERO)),
+        udhar_given_total=ud["given_total"], udhar_received_total=ud["received_total"],
         supplier_payments_total=money(paid_now_total + later_total),
-        reconciliation=reconciliation(stock["rows"], True, journal.cash_amount, journal.upi_amount, exp["total"]) if closed else None,
+        reconciliation=reconciliation(stock["rows"], True, journal.cash_amount, journal.upi_amount, exp["total"],
+                                  ud["given_total"], ud["received_total"]) if closed else None,
     )
     return dict(
         id=journal.id, business_date=d, status=journal.status, closed_at=journal.closed_at, note=journal.note,
@@ -1106,7 +1111,7 @@ def journal_detail(db: Session, journal: m.Journal) -> dict:
             total_hotel_amount=sale_list["total_amount"], normal_customer=normal,
             total_normal_customer_quantity=stock["totals"]["normal_customer"],
         ),
-        money=money_rec, money_summary=summary, expenses=exp, savings=sav,
+        money=money_rec, money_summary=summary, expenses=exp, savings=sav, udhar=ud,
         hotel_info=dict(
             sales_total=sale_list["total_amount"],
             payments_received=[hotel_payment_out(p) for p in hotel_pays], outstanding_balances=hotel_bal,
@@ -1163,6 +1168,7 @@ def close_preview(db: Session, journal: m.Journal, body: s.ClosingIn) -> dict:
     problems, stock, override = validate_close(db, journal, body)
     cash, upi = money(body.cash_amount), money(body.upi_amount)
     exp_total = money_records.expenses_total(db, journal.business_date)
+    day_udhar = udhar.for_day(db, journal.business_date)
     all_given = all(r["remaining"] is not None for r in stock["rows"])
     return dict(
         can_close=not problems, problems=[p["message"] for p in problems], problem_details=problems, stock=stock,
@@ -1172,7 +1178,8 @@ def close_preview(db: Session, journal: m.Journal, body: s.ClosingIn) -> dict:
             for r in stock["rows"] if r["normal_customer"] is not None
         ],
         money=dict(cash_amount=cash, upi_amount=upi, total=money(cash + upi)),
-        reconciliation=reconciliation(stock["rows"], all_given, cash, upi, exp_total),
+        reconciliation=reconciliation(stock["rows"], all_given, cash, upi, exp_total,
+                                      day_udhar["given_total"], day_udhar["received_total"]),
     )
 
 
@@ -1243,4 +1250,5 @@ def dashboard(db: Session, d: dt.date) -> dict:
         hotel_outstanding_total=money(sum((h["outstanding"] for h in hotels), ZERO)),
         supplier_outstanding_total=money(sum((x["outstanding"] for x in sups), ZERO)),
         hotels=hotels, suppliers=sups, savings_balance=money_records.savings_balance(db),
+        udhar_outstanding_total=udhar.outstanding_total(db),
     )

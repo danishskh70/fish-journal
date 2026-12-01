@@ -51,3 +51,11 @@ Source of truth: `fish-journal-backend-plan.md` (sections referenced as §n) plu
 * No production deploy, no data operation, no git push (as the plan says). The `.db` files were NOT included in the zip: keep your live database file where it is.
 * Login throttling is per process (fine for one worker; use one uvicorn worker or add Redis for more).
 * Not load-tested beyond the race tests; shop-size data only.
+
+
+## v2.1.0 - Udhar
+* Tables `udhar_entry`, `udhar_payment` (migration `0003`, additive). Endpoints in API_CONTRACT section 10.
+* Part payments, one-tap settle, undo, audit, idempotency keys. Overpayment refused.
+* Added to the money of the day and to reconciliation (`difference_adjusted`), plus dashboard total.
+* Tests: 152 pass on SQLite and PostgreSQL 16 (6 new). Upgrade of a copy of the real DB 0002 -> 0003 checked.
+* Assumption: udhar is for walk-in/people credit, kept apart from hotel and supplier ledgers. Hotel credit stays in hotel accounts.

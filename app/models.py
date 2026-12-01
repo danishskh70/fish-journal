@@ -347,3 +347,35 @@ class RefreshToken(Base):
     revoked: Mapped[bool] = mapped_column(Boolean, default=False)
     revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+
+
+# ---------- udhar (credit given to a person, paid back later) ----------
+class UdharEntry(Base):
+    """Money lent/credit given to a person on a date. Paid back (fully or in parts) through UdharPayment.
+    Not tied to a journal; shown in the money of the day it was given (entry_date)."""
+
+    __tablename__ = "udhar_entry"
+    __table_args__ = (CheckConstraint("amount > 0", name="ck_udhar_positive"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    person_name: Mapped[str] = mapped_column(String(150), index=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    entry_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    amount: Mapped[Decimal] = mapped_column(MONEY)
+    note: Mapped[Optional[str]] = mapped_column(NOTE, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+    payments: Mapped[list["UdharPayment"]] = relationship(
+        back_populates="udhar", cascade="all, delete-orphan", order_by="UdharPayment.id")
+
+
+class UdharPayment(Base):
+    __tablename__ = "udhar_payment"
+    __table_args__ = (CheckConstraint("amount > 0", name="ck_udhar_payment_positive"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    udhar_id: Mapped[int] = mapped_column(ForeignKey("udhar_entry.id", ondelete="CASCADE"), index=True)
+    amount: Mapped[Decimal] = mapped_column(MONEY)
+    payment_mode: Mapped[str] = mapped_column(String(10))  # cash | upi
+    payment_date: Mapped[dt.date] = mapped_column(Date, index=True)
+    note: Mapped[Optional[str]] = mapped_column(NOTE, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, default=_now)
+    udhar: Mapped[UdharEntry] = relationship(back_populates="payments")

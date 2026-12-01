@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Fish Business Daily Journal API",
-  "version": "2.0.0"
+  "version": "2.1.0"
  },
  "paths": {
   "/api/v1/auth/login": {
@@ -4994,6 +4994,652 @@
     }
    }
   },
+  "/api/v1/udhar": {
+   "post": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Create Udhar",
+    "description": "Give credit to a person. It shows in the money of `entry_date` (journal detail -> `udhar`).",
+    "operationId": "create_udhar_api_v1_udhar_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "List Udhar",
+    "operationId": "list_udhar_api_v1_udhar_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "enum": [
+        "all",
+        "open",
+        "cleared"
+       ],
+       "type": "string",
+       "default": "all",
+       "title": "Status"
+      }
+     },
+     {
+      "name": "person",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Person"
+      }
+     },
+     {
+      "name": "from_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "From Date"
+      }
+     },
+     {
+      "name": "to_date",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "To Date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharList"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/udhar/people": {
+   "get": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Udhar People",
+    "description": "Who owes the shop, biggest first. Use for the udhar home screen and name autocomplete.",
+    "operationId": "udhar_people_api_v1_udhar_people_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "only_open",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "boolean",
+       "default": true,
+       "title": "Only Open"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "array",
+         "items": {
+          "$ref": "#/components/schemas/UdharPerson"
+         },
+         "title": "Response Udhar People Api V1 Udhar People Get"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/udhar/{udhar_id}": {
+   "get": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Get Udhar",
+    "operationId": "get_udhar_api_v1_udhar__udhar_id__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "put": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Update Udhar",
+    "operationId": "update_udhar_api_v1_udhar__udhar_id__put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Patch Udhar",
+    "operationId": "patch_udhar_api_v1_udhar__udhar_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Delete Udhar",
+    "operationId": "delete_udhar_api_v1_udhar__udhar_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     },
+     {
+      "name": "reason",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 500
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Why this is being deleted (kept in the audit log)",
+       "title": "Reason"
+      },
+      "description": "Why this is being deleted (kept in the audit log)"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/udhar/{udhar_id}/payments": {
+   "post": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Pay Udhar",
+    "description": "Person pays back part (or all) of it. Cannot be more than what is left.",
+    "operationId": "pay_udhar_api_v1_udhar__udhar_id__payments_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharPaymentIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/udhar/{udhar_id}/settle": {
+   "post": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Settle Udhar",
+    "description": "One tap: person paid everything left. Udhar becomes `cleared`.",
+    "operationId": "settle_udhar_api_v1_udhar__udhar_id__settle_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "udhar_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Udhar Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharSettleIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/udhar-payments/{payment_id}": {
+   "put": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Update Udhar Payment",
+    "operationId": "update_udhar_payment_api_v1_udhar_payments__payment_id__put",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Payment Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UdharPaymentUpdate"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UdharOut"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "udhar"
+    ],
+    "summary": "Delete Udhar Payment",
+    "description": "Undo a repayment (the udhar becomes open again).",
+    "operationId": "delete_udhar_payment_api_v1_udhar_payments__payment_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "payment_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Payment Id"
+      }
+     },
+     {
+      "name": "reason",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 500
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "description": "Why this is being deleted (kept in the audit log)",
+       "title": "Reason"
+      },
+      "description": "Why this is being deleted (kept in the audit log)"
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/api/v1/bootstrap": {
    "get": {
     "tags": [
@@ -5494,6 +6140,11 @@
      "savings_balance": {
       "type": "number",
       "title": "Savings Balance"
+     },
+     "udhar_outstanding_total": {
+      "type": "number",
+      "title": "Udhar Outstanding Total",
+      "default": 0.0
      }
     },
     "type": "object",
@@ -6676,6 +7327,9 @@
      "savings": {
       "$ref": "#/components/schemas/SavingsList"
      },
+     "udhar": {
+      "$ref": "#/components/schemas/UdharDay"
+     },
      "hotel_info": {
       "$ref": "#/components/schemas/HotelInfo"
      },
@@ -6704,6 +7358,7 @@
      "money_summary",
      "expenses",
      "savings",
+     "udhar",
      "hotel_info",
      "supplier_info",
      "events"
@@ -7059,6 +7714,16 @@
      "hotel_payments_received_total": {
       "type": "number",
       "title": "Hotel Payments Received Total"
+     },
+     "udhar_given_total": {
+      "type": "number",
+      "title": "Udhar Given Total",
+      "default": 0.0
+     },
+     "udhar_received_total": {
+      "type": "number",
+      "title": "Udhar Received Total",
+      "default": 0.0
      },
      "supplier_payments_total": {
       "type": "number",
@@ -8641,6 +9306,21 @@
       "type": "number",
       "title": "Difference After Expenses"
      },
+     "udhar_given_total": {
+      "type": "number",
+      "title": "Udhar Given Total",
+      "default": 0.0
+     },
+     "udhar_received_total": {
+      "type": "number",
+      "title": "Udhar Received Total",
+      "default": 0.0
+     },
+     "difference_adjusted": {
+      "type": "number",
+      "title": "Difference Adjusted",
+      "default": 0.0
+     },
      "note": {
       "type": "string",
       "title": "Note",
@@ -9511,6 +10191,553 @@
      "expires_in"
     ],
     "title": "TokenOut"
+   },
+   "UdharDay": {
+    "properties": {
+     "given": {
+      "items": {
+       "$ref": "#/components/schemas/UdharOut"
+      },
+      "type": "array",
+      "title": "Given"
+     },
+     "received": {
+      "items": {
+       "$ref": "#/components/schemas/UdharPaymentOut"
+      },
+      "type": "array",
+      "title": "Received"
+     },
+     "given_total": {
+      "type": "number",
+      "title": "Given Total"
+     },
+     "received_total": {
+      "type": "number",
+      "title": "Received Total"
+     },
+     "outstanding_total": {
+      "type": "number",
+      "title": "Outstanding Total"
+     }
+    },
+    "type": "object",
+    "required": [
+     "given",
+     "received",
+     "given_total",
+     "received_total",
+     "outstanding_total"
+    ],
+    "title": "UdharDay",
+    "description": "Udhar of one business day: credit given that day and repayments received that day."
+   },
+   "UdharIn": {
+    "properties": {
+     "person_name": {
+      "type": "string",
+      "maxLength": 150,
+      "title": "Person Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 30
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "entry_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Entry Date"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "person_name",
+     "amount"
+    ],
+    "title": "UdharIn"
+   },
+   "UdharList": {
+    "properties": {
+     "entries": {
+      "items": {
+       "$ref": "#/components/schemas/UdharOut"
+      },
+      "type": "array",
+      "title": "Entries"
+     },
+     "total_given": {
+      "type": "number",
+      "title": "Total Given"
+     },
+     "total_paid": {
+      "type": "number",
+      "title": "Total Paid"
+     },
+     "total_outstanding": {
+      "type": "number",
+      "title": "Total Outstanding"
+     }
+    },
+    "type": "object",
+    "required": [
+     "entries",
+     "total_given",
+     "total_paid",
+     "total_outstanding"
+    ],
+    "title": "UdharList"
+   },
+   "UdharOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "person_name": {
+      "type": "string",
+      "title": "Person Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "entry_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Entry Date"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "paid": {
+      "type": "number",
+      "title": "Paid"
+     },
+     "outstanding": {
+      "type": "number",
+      "title": "Outstanding"
+     },
+     "status": {
+      "type": "string",
+      "title": "Status"
+     },
+     "cleared_on": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cleared On"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "payments": {
+      "items": {
+       "$ref": "#/components/schemas/UdharPaymentOut"
+      },
+      "type": "array",
+      "title": "Payments"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "person_name",
+     "phone",
+     "entry_date",
+     "amount",
+     "paid",
+     "outstanding",
+     "status",
+     "cleared_on",
+     "note",
+     "payments",
+     "created_at"
+    ],
+    "title": "UdharOut"
+   },
+   "UdharPaymentIn": {
+    "properties": {
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       }
+      ],
+      "title": "Amount"
+     },
+     "payment_mode": {
+      "$ref": "#/components/schemas/PaymentMode"
+     },
+     "payment_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Payment Date"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "amount",
+     "payment_mode"
+    ],
+    "title": "UdharPaymentIn"
+   },
+   "UdharPaymentOut": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "udhar_id": {
+      "type": "integer",
+      "title": "Udhar Id"
+     },
+     "person_name": {
+      "type": "string",
+      "title": "Person Name"
+     },
+     "amount": {
+      "type": "number",
+      "title": "Amount"
+     },
+     "payment_mode": {
+      "$ref": "#/components/schemas/PaymentMode"
+     },
+     "payment_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Payment Date"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "created_at": {
+      "type": "string",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "udhar_id",
+     "person_name",
+     "amount",
+     "payment_mode",
+     "payment_date",
+     "note",
+     "created_at"
+    ],
+    "title": "UdharPaymentOut"
+   },
+   "UdharPaymentUpdate": {
+    "properties": {
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
+     },
+     "payment_mode": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PaymentMode"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "payment_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Payment Date"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "title": "UdharPaymentUpdate"
+   },
+   "UdharPerson": {
+    "properties": {
+     "person_name": {
+      "type": "string",
+      "title": "Person Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "total_given": {
+      "type": "number",
+      "title": "Total Given"
+     },
+     "total_paid": {
+      "type": "number",
+      "title": "Total Paid"
+     },
+     "outstanding": {
+      "type": "number",
+      "title": "Outstanding"
+     },
+     "open_count": {
+      "type": "integer",
+      "title": "Open Count"
+     },
+     "last_entry_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Last Entry Date"
+     }
+    },
+    "type": "object",
+    "required": [
+     "person_name",
+     "phone",
+     "total_given",
+     "total_paid",
+     "outstanding",
+     "open_count",
+     "last_entry_date"
+    ],
+    "title": "UdharPerson"
+   },
+   "UdharSettleIn": {
+    "properties": {
+     "payment_mode": {
+      "$ref": "#/components/schemas/PaymentMode"
+     },
+     "payment_date": {
+      "type": "string",
+      "format": "date",
+      "title": "Payment Date"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     }
+    },
+    "type": "object",
+    "required": [
+     "payment_mode"
+    ],
+    "title": "UdharSettleIn",
+    "description": "Pay the WHOLE remaining amount in one tap."
+   },
+   "UdharUpdate": {
+    "properties": {
+     "person_name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 150
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Person Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 30
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     },
+     "entry_date": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entry Date"
+     },
+     "amount": {
+      "anyOf": [
+       {
+        "type": "number",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Amount"
+     },
+     "note": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Note"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 500
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "title": "UdharUpdate"
    },
    "ValidationError": {
     "properties": {
